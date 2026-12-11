@@ -1,0 +1,66 @@
+# API Gateway - the only Service exposed outside the cluster (NodePort).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: eventpass
+  labels: {app: gateway, app.kubernetes.io/part-of: eventpass, tier: edge}
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {app: gateway}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}   # never fewer ready pods than desired during an update
+  template:
+    metadata:
+      labels: {app: gateway, app.kubernetes.io/part-of: eventpass, tier: edge}
+    spec:
+      automountServiceAccountToken: false               # the app never talks to the Kubernetes API
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: gateway
+          image: eventpass/gateway:1.0.0
+          imagePullPolicy: IfNotPresent                 # images are built locally (see scripts/build-images.ps1)
+          ports:
+            - {name: http, containerPort: 8000}
+          envFrom:
+            - configMapRef: {name: eventpass-config}
+          env:
+            - name: JWT_SECRET
+              valueFrom: {secretKeyRef: {name: eventpass-secrets, key: JWT_SECRET}}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 192Mi}
+          startupProbe:                                 # gives slow starts time before liveness kicks in
+            httpGet: {path: /health, port: http}
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:                                # process alive? no -> restart the container
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:                               # dependencies OK? no -> take the pod out of the Service
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          lifecycle:
+            preStop:                                    # let kube-proxy drop the endpoint before SIGTERM
+              sleep: {seconds: 3}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}

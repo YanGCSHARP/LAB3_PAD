@@ -1,0 +1,8 @@
+# Experiment A: the "first attempt" Dockerfile - full python image, single stage,
+# code copied before dependencies (any code edit re-runs pip), runs as root, pip cache kept.
+FROM python:3.13
+WORKDIR /app
+COPY . .
+COPY --from=common eventpass_common ./eventpass_common
+RUN pip install -r requirements.txt
+CMD uvicorn app.main:app --host 0.0.0.0 --port 8000

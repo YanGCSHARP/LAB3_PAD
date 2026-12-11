@@ -1,0 +1,15 @@
+# The only entry point from outside. In Minikube: `minikube service gateway -n eventpass --url`
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: eventpass
+  labels: {app: gateway, app.kubernetes.io/part-of: eventpass}
+spec:
+  type: NodePort
+  selector: {app: gateway}
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+      nodePort: 30180       # http://<node-ip>:30180

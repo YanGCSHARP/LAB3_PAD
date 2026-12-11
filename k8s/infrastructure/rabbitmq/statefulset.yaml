@@ -1,0 +1,55 @@
+# RabbitMQ message broker. StatefulSet: the node name rabbit@rabbitmq-0 must stay the same
+# across restarts, and durable queues live on the PersistentVolumeClaim.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rabbitmq
+  namespace: eventpass
+  labels: {app: rabbitmq, app.kubernetes.io/part-of: eventpass, tier: data}
+spec:
+  serviceName: rabbitmq
+  replicas: 1
+  selector:
+    matchLabels: {app: rabbitmq}
+  template:
+    metadata:
+      labels: {app: rabbitmq, app.kubernetes.io/part-of: eventpass, tier: data}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 101                      # rabbitmq user in the alpine image
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:4.1-management-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: amqp, containerPort: 5672}
+            - {name: management, containerPort: 15672}
+          env:
+            - name: RABBITMQ_DEFAULT_USER
+              valueFrom: {secretKeyRef: {name: eventpass-secrets, key: RABBITMQ_USER}}
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom: {secretKeyRef: {name: eventpass-secrets, key: RABBITMQ_PASSWORD}}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          readinessProbe:
+            exec: {command: ["rabbitmq-diagnostics", "-q", "check_port_connectivity"]}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 10
+          livenessProbe:
+            exec: {command: ["rabbitmq-diagnostics", "-q", "status"]}
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 15
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/rabbitmq}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 512Mi}

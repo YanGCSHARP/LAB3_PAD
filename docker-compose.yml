@@ -1,0 +1,182 @@
+# EventPass - the whole system with one command:
+#   ./scripts/new-env.ps1          (once: random secrets into .env)
+#   docker compose up --build
+# Site: http://localhost:3080   API: http://localhost:8080 (only frontend and gateway are published)
+name: eventpass
+
+# ---------------------------------------------------------------- shared fragments
+x-config: &config                       # same values as k8s/configmaps/app-config.yaml
+  LOG_LEVEL: INFO
+  ENVIRONMENT: compose
+  DATABASE_HOST: postgres
+  DATABASE_PORT: "5432"
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_PORT: "5672"
+  EVENTS_EXCHANGE: eventpass.events
+  AUTH_SERVICE_URL: http://auth-service:8000
+  EVENT_SERVICE_URL: http://event-service:8000
+  BOOKING_SERVICE_URL: http://booking-service:8000
+  PAYMENT_SERVICE_URL: http://payment-service:8000
+  NOTIFICATION_SERVICE_URL: http://notification-service:8000
+  UPSTREAM_TIMEOUT_SECONDS: "5"
+  UPSTREAM_KEEPALIVE: "false"
+  ACCESS_TOKEN_TTL_SECONDS: "3600"
+  SEED_DEMO_DATA: "true"
+  PAYMENT_DECLINE_ABOVE: "5000"
+  PAYMENT_LATENCY_MS: "300"
+  JWT_SECRET: ${JWT_SECRET:?run ./scripts/new-env.ps1 to create .env}
+
+x-service: &service
+  restart: unless-stopped
+  read_only: true                       # same hardening as in Kubernetes
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  networks: [backend]
+
+x-build: &build-common
+  additional_contexts:
+    common: ./libs/common                 # shared library, see services/*/Dockerfile
+
+x-db-ready: &db-ready
+  postgres: {condition: service_healthy}
+
+services:
+  # ---------------------------------------------------------------- infrastructure
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./scripts/new-env.ps1}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?}
+      EVENT_DB_PASSWORD: ${EVENT_DB_PASSWORD:?}
+      BOOKING_DB_PASSWORD: ${BOOKING_DB_PASSWORD:?}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./k8s/infrastructure/postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4.1-management-alpine
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?}
+    volumes: [rabbitmq-data:/var/lib/rabbitmq]
+    ports: ["127.0.0.1:15672:15672"]      # management UI (local only)
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
+  # ---------------------------------------------------------------- business services
+  auth-service:
+    <<: *service
+    image: eventpass/auth-service:1.0.0
+    build: {<<: *build-common, context: ./services/auth-service}
+    environment:
+      <<: *config
+      DATABASE_NAME: auth
+      DATABASE_USER: auth_svc
+      DATABASE_PASSWORD: ${AUTH_DB_PASSWORD:?}
+      RABBITMQ_USER: ${RABBITMQ_USER:?}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+    depends_on: {<<: *db-ready, rabbitmq: {condition: service_healthy}}
+
+  event-service:
+    <<: *service
+    image: eventpass/event-service:1.0.0
+    build: {<<: *build-common, context: ./services/event-service}
+    environment:
+      <<: *config
+      DATABASE_NAME: events
+      DATABASE_USER: event_svc
+      DATABASE_PASSWORD: ${EVENT_DB_PASSWORD:?}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
+    depends_on: *db-ready
+
+  booking-service:
+    <<: *service
+    image: eventpass/booking-service:1.0.0
+    build: {<<: *build-common, context: ./services/booking-service}
+    environment:
+      <<: *config
+      DATABASE_NAME: bookings
+      DATABASE_USER: booking_svc
+      DATABASE_PASSWORD: ${BOOKING_DB_PASSWORD:?}
+      RABBITMQ_USER: ${RABBITMQ_USER:?}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
+    depends_on: {<<: *db-ready, rabbitmq: {condition: service_healthy}}
+
+  payment-service:
+    <<: *service
+    image: eventpass/payment-service:1.0.0
+    build: {<<: *build-common, context: ./services/payment-service}
+    environment:
+      <<: *config
+      DATABASE_NAME: payments
+      DATABASE_USER: payment_svc
+      DATABASE_PASSWORD: ${PAYMENT_DB_PASSWORD:?}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
+    depends_on: *db-ready
+
+  notification-service:
+    <<: *service
+    image: eventpass/notification-service:1.0.0
+    build: {<<: *build-common, context: ./services/notification-service}
+    environment:
+      <<: *config
+      DATABASE_NAME: notifications
+      DATABASE_USER: notification_svc
+      DATABASE_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?}
+      RABBITMQ_USER: ${RABBITMQ_USER:?}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
+    depends_on: {<<: *db-ready, rabbitmq: {condition: service_healthy}}
+
+  # ---------------------------------------------------------------- edge
+  gateway:
+    <<: *service
+    image: eventpass/gateway:1.0.0
+    build: {<<: *build-common, context: ./services/gateway}
+    environment: *config
+    ports: ["127.0.0.1:8080:8000"]
+    depends_on:
+      auth-service: {condition: service_healthy}
+      event-service: {condition: service_healthy}
+      booking-service: {condition: service_healthy}
+      payment-service: {condition: service_healthy}
+      notification-service: {condition: service_healthy}
+
+  frontend:
+    image: eventpass/frontend:1.0.0
+    build: {context: ./frontend}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [backend]
+    ports: ["127.0.0.1:3080:8080"]
+    depends_on:
+      gateway: {condition: service_healthy}
+
+networks:
+  backend:
+
+volumes:
+  postgres-data:
+  rabbitmq-data:

@@ -1,0 +1,7 @@
+# Direct dependencies of gateway. requirements.txt is generated from this file
+# by scripts/lock-requirements.ps1 (pip freeze in python:3.13-slim).
+fastapi==0.115.12
+pydantic==2.11.4
+uvicorn==0.34.2
+httpx==0.28.1
+PyJWT==2.10.1

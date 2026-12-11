@@ -1,0 +1,15 @@
+# Internal only: other pods reach it as http://booking-service:8000 (DNS of the Service);
+# traffic is balanced over the ready pods with label app=booking-service.
+apiVersion: v1
+kind: Service
+metadata:
+  name: booking-service
+  namespace: eventpass
+  labels: {app: booking-service, app.kubernetes.io/part-of: eventpass}
+spec:
+  type: ClusterIP
+  selector: {app: booking-service}
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

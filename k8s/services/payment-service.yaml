@@ -1,0 +1,15 @@
+# Internal only: other pods reach it as http://payment-service:8000 (DNS of the Service);
+# traffic is balanced over the ready pods with label app=payment-service.
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-service
+  namespace: eventpass
+  labels: {app: payment-service, app.kubernetes.io/part-of: eventpass}
+spec:
+  type: ClusterIP
+  selector: {app: payment-service}
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

@@ -1,0 +1,27 @@
+# OPTIONAL automatic scaling (not part of kustomization.yaml, because an HPA would fight
+# with the manual `kubectl scale` shown at the defense).
+# Needs metrics-server:   minikube addons enable metrics-server
+# Apply:                  kubectl apply -f k8s/extras/hpa-booking-service.yaml
+# Watch under load:       kubectl -n eventpass get hpa -w   (load: scripts/load.ps1)
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: booking-service
+  namespace: eventpass
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: booking-service
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70        # % of the CPU *request* (50m)
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 60

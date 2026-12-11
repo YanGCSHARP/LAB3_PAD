@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-05T00:42:00",
+  "url": "http://localhost:30180",
+  "balancing_2_replicas": {
+    "event-service-d5c467dd9-9bdsf": 29,
+    "event-service-d5c467dd9-btbfv": 31
+  },
+  "scale_2_to_3_seconds": 4.6,
+  "balancing_3_replicas": {
+    "event-service-d5c467dd9-5fhsb": 24,
+    "event-service-d5c467dd9-9bdsf": 15,
+    "event-service-d5c467dd9-btbfv": 21
+  },
+  "balancing_keepalive_on": {
+    "event-service-d5c467dd9-9bdsf": 60
+  },
+  "pod_delete": {
+    "deleted": "booking-service-57dcb9789f-mbgnq",
+    "replacement_ready_seconds": 4.9,
+    "requests": 172,
+    "ok": 172,
+    "errors": {},
+    "availability_%": 100.0
+  },
+  "rolling_restart": {
+    "seconds": 9.8,
+    "requests": 235,
+    "ok": 235,
+    "errors": {},
+    "availability_%": 100.0
+  },
+  "payment_down": {
+    "http_status": 201,
+    "booking_status": "failed",
+    "reason": "payment-service is unavailable, try again later",
+    "seats_before": 297,
+    "seats_after": 297,
+    "events_still_listed": 200
+  },
+  "notification_down": {
+    "booking_status": "confirmed",
+    "queue_while_down": "name\tmessages\nnotification-service\t1",
+    "delivered_after_restart_seconds": 5.2
+  },
+  "kubectl_top": "n/a: error: Metrics API not available"
+}

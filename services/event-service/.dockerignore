@@ -1,0 +1,13 @@
+# Only app/ and requirements.txt are needed in the image.
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+.venv
+tests/
+.env
+.env.*
+*.md
+requirements.in
+Dockerfile
+.dockerignore

@@ -1,0 +1,18 @@
+# Experiment D: like the production Dockerfile, but on Alpine (musl libc).
+FROM python:3.13-alpine AS builder
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+COPY requirements.txt .
+RUN pip install --no-deps -r requirements.txt && pip check
+
+FROM python:3.13-alpine
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/opt/venv/bin:$PATH" SERVICE_NAME=booking-service
+RUN addgroup -S -g 10001 app && adduser -S -D -H -u 10001 -G app app
+WORKDIR /app
+COPY --from=builder /opt/venv /opt/venv
+COPY --from=common eventpass_common ./eventpass_common
+COPY app ./app
+USER 10001:10001
+ENTRYPOINT ["uvicorn", "app.main:app"]
+CMD ["--host", "0.0.0.0", "--port", "8000"]

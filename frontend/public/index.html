@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EventPass — билеты на мероприятия</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#events"><span class="logo">◆</span> EventPass</a>
+  <nav id="nav">
+    <a href="#events">Афиша</a>
+    <a href="#bookings" data-auth>Мои брони</a>
+    <a href="#payments" data-auth>Платежи</a>
+    <a href="#notifications" data-auth>Уведомления <span id="notif-count" class="badge" hidden></span></a>
+    <a href="#admin" data-admin>Новое событие</a>
+    <a href="#status">Кластер</a>
+    <a href="/docs" target="_blank" rel="noopener">API</a>
+  </nav>
+  <div class="account">
+    <span id="who" class="who"></span>
+    <button id="login-btn" class="btn ghost">Войти</button>
+    <button id="logout-btn" class="btn ghost" hidden>Выйти</button>
+  </div>
+</header>
+
+<main>
+  <!-- Афиша -->
+  <section id="view-events" class="view">
+    <div class="hero">
+      <h1>Концерты, театр и конференции Молдовы</h1>
+      <p>Выберите событие, забронируйте места и оплатите — бронь подтверждается сразу.</p>
+      <form id="filters" class="filters">
+        <input name="q" placeholder="Поиск по названию" maxlength="100">
+        <select name="city"><option value="">Все города</option></select>
+        <label class="check"><input type="checkbox" name="only_available"> Только с местами</label>
+        <button class="btn">Найти</button>
+      </form>
+    </div>
+    <div id="events" class="grid"></div>
+  </section>
+
+  <!-- Мои брони -->
+  <section id="view-bookings" class="view" hidden>
+    <h2>Мои брони</h2>
+    <div id="bookings"></div>
+  </section>
+
+  <!-- Платежи -->
+  <section id="view-payments" class="view" hidden>
+    <h2>Платежи</h2>
+    <div id="payments"></div>
+  </section>
+
+  <!-- Уведомления -->
+  <section id="view-notifications" class="view" hidden>
+    <h2>Уведомления</h2>
+    <p class="muted">Приходят асинхронно: booking-service и auth-service → RabbitMQ → notification-service.</p>
+    <div id="notifications"></div>
+  </section>
+
+  <!-- Админ -->
+  <section id="view-admin" class="view" hidden>
+    <h2>Новое событие</h2>
+    <form id="event-form" class="card form">
+      <label>Название <input name="title" required minlength="3" maxlength="200"></label>
+      <label>Площадка <input name="venue" required minlength="2" maxlength="200"></label>
+      <label>Город <input name="city" required minlength="2" maxlength="100" value="Chișinău"></label>
+      <label>Начало <input name="starts_at" type="datetime-local" required></label>
+      <div class="row">
+        <label>Цена, MDL <input name="price" type="number" min="0" max="100000" required value="300"></label>
+        <label>Мест <input name="capacity" type="number" min="1" max="100000" required value="100"></label>
+      </div>
+      <button class="btn">Создать</button>
+    </form>
+  </section>
+
+  <!-- Кластер -->
+  <section id="view-status" class="view" hidden>
+    <h2>Состояние сервисов</h2>
+    <p class="muted">Gateway опрашивает <code>/ready</code> каждого сервиса через его Kubernetes Service. Обновляется каждые 3 секунды.</p>
+    <div id="status"></div>
+    <h3>Балансировка</h3>
+    <p class="muted">20 запросов <code>GET /api/events</code>: какой под event-service ответил (заголовок <code>X-Upstream-Pod</code>).</p>
+    <button id="balance-btn" class="btn">Проверить</button>
+    <div id="balance"></div>
+  </section>
+</main>
+
+<footer class="footer">
+  <span>EventPass · лабораторная №3 · Docker + Kubernetes</span>
+  <span id="last-pod" class="muted"></span>
+</footer>
+
+<!-- Вход / регистрация -->
+<dialog id="auth-dialog">
+  <form id="auth-form" method="dialog" class="form">
+    <h2 id="auth-title">Вход</h2>
+    <label data-register hidden>Имя <input name="full_name" maxlength="100"></label>
+    <label>Email <input name="email" type="email" required maxlength="254" autocomplete="username"></label>
+    <label>Пароль <input name="password" type="password" required minlength="8" maxlength="128" autocomplete="current-password"></label>
+    <p id="auth-error" class="error" hidden></p>
+    <div class="row">
+      <button class="btn" value="submit">Продолжить</button>
+      <button type="button" id="auth-switch" class="btn ghost">Нет аккаунта? Регистрация</button>
+      <button type="button" id="auth-close" class="btn ghost">Отмена</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+# Internal only: other pods reach it as http://notification-service:8000 (DNS of the Service);
+# traffic is balanced over the ready pods with label app=notification-service.
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service
+  namespace: eventpass
+  labels: {app: notification-service, app.kubernetes.io/part-of: eventpass}
+spec:
+  type: ClusterIP
+  selector: {app: notification-service}
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

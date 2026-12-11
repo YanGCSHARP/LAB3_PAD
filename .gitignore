@@ -1,0 +1,13 @@
+# secrets: only .env.example and k8s/secrets/secret.example.yaml go to git
+.env
+k8s/secrets/secret.yaml
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# local measurements
+*.log

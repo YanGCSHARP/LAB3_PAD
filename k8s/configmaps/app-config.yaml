@@ -1,0 +1,35 @@
+# Non-secret configuration shared by all EventPass services (envFrom in every Deployment).
+# Services address each other by Kubernetes Service DNS names, never localhost.
+# Per-service values (DATABASE_NAME, DATABASE_USER) are set in the Deployments,
+# passwords/keys come from the Secret `eventpass-secrets`.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: eventpass-config
+  namespace: eventpass
+  labels:
+    app.kubernetes.io/part-of: eventpass
+data:
+  LOG_LEVEL: "INFO"
+  ENVIRONMENT: "kubernetes"
+
+  DATABASE_HOST: "postgres"
+  DATABASE_PORT: "5432"
+  DATABASE_POOL_SIZE: "5"
+  RABBITMQ_HOST: "rabbitmq"
+  RABBITMQ_PORT: "5672"
+  EVENTS_EXCHANGE: "eventpass.events"
+
+  AUTH_SERVICE_URL: "http://auth-service:8000"
+  EVENT_SERVICE_URL: "http://event-service:8000"
+  BOOKING_SERVICE_URL: "http://booking-service:8000"
+  PAYMENT_SERVICE_URL: "http://payment-service:8000"
+  NOTIFICATION_SERVICE_URL: "http://notification-service:8000"
+  UPSTREAM_TIMEOUT_SECONDS: "5"
+  # false: a new TCP connection per call, so kube-proxy spreads requests over all replicas
+  UPSTREAM_KEEPALIVE: "false"
+
+  ACCESS_TOKEN_TTL_SECONDS: "3600"
+  SEED_DEMO_DATA: "true"
+  PAYMENT_DECLINE_ABOVE: "5000"
+  PAYMENT_LATENCY_MS: "300"
